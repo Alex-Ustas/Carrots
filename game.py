@@ -1,6 +1,4 @@
 # TODO:
-#  - перенести подсчет выигрышных билетов в отдельную функцию
-#  - добавить cost_per_point (цена за балл), учитывать в статистике
 
 from funcs import *
 from models import Ticket, TicketSets, Result, Winning
@@ -26,7 +24,7 @@ from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QVBoxLayout, QMessageBox
 from PyQt6.QtGui import QColor, QIcon
 from PyQt6.QtCore import Qt, QTimer
 
-VERSION = '2.06 (2026.11)'
+VERSION = '2.07 (2026.11)'
 
 CARD1_SIZE = 35
 CARD2_SIZE = 54
@@ -34,7 +32,6 @@ WINNING_VARIANTS = [
     (2, 0), (3, 0), (4, 0), (1, 1), (0, 1), (2, 1), (3, 1),
     (5, 0), (4, 1), (6, 0), (5, 1), (6, 1), (7, 0), (7, 1)
 ]
-COST_PER_POINT = 50
 
 COLORS = [
     QColor("#9ac87d"),  # 1 — светло-зелёный
@@ -226,7 +223,7 @@ class TicketWindow(Window):
         # Стоимость
         cost_row = QHBoxLayout()
         cost_row.addWidget(Label('Цена билета'))
-        self.cost_spin = EditSpin(fixed_width=50)
+        self.cost_spin = EditSpin(fixed_width=60)
         self.cost_spin.textChanged.connect(self._on_cost_changed)
         cost_row.addWidget(self.cost_spin)
         cost_row.addSpacing(20)
@@ -794,6 +791,13 @@ class ResultWindow(Window):
         win_row.addWidget(self.win_combo)
         left_layout.addLayout(win_row)
 
+        # Цена пересчета баллов за морковки
+        cost_row = QHBoxLayout()
+        cost_row.addWidget(Label('Цена за балл:'))
+        self.cost_spin = EditSpin(fixed_width=60)
+        cost_row.addWidget(self.cost_spin)
+        left_layout.addLayout(cost_row)
+
         left_layout.addSpacing(12)
 
         # Зона с кнопками-совпадениями (прокручиваемая)
@@ -852,6 +856,7 @@ class ResultWindow(Window):
         self._load_result()
         if new_date and new_date in self.results_data:
             self.win_combo.setCurrentText(self.results_data[new_date].win_set)
+            self.cost_spin.setValue(self.results_data[new_date].cost_per_point)
         if new_date and new_date in self.ticket_data:
             self.win_combo.setCurrentText(self.ticket_data[new_date].win_set)
             self.win_combo.setEnabled(False)
@@ -877,6 +882,7 @@ class ResultWindow(Window):
         self.date_combo.blockSignals(False)
         self.current_date = None
         self.date_combo.setCurrentText('')
+        self.cost_spin.setValue(0)
 
     def _on_win_set_changed(self):
         self._rebuild_buttons()
@@ -973,8 +979,6 @@ class ResultWindow(Window):
             return
 
         ts = self.ticket_data[self.current_date]
-        result_first_set = self.result_first
-        result_second = self.result_second
         win_scheme = self.winning_data[self.win_combo.currentText()]
 
         # Индексы ключей в схеме выигрышей: чем больше индекс — тем ценнее
@@ -983,13 +987,10 @@ class ResultWindow(Window):
 
         # 1. Собираем выигрышные билеты с индексом выигрыша
         winners = []  # (win_idx, set_idx, ticket, x, y, win_result)
+        result = Result('', '', 0, list(self.result_first), self.result_second)
         for set_idx, ticket_set in enumerate(ts.sets):
             for ticket in ticket_set:
-                ticket_first = set(ticket.first_card_selected)
-                x = len(ticket_first & result_first_set)
-                y = 1 if (ticket.second_card_selected is not None and
-                          ticket.second_card_selected == result_second) else 0
-
+                x, y = result.winning_combination(ticket)
                 if x >= 2 or y >= 1:
                     win_result = win_scheme.sets[(x, y)]
                     idx = win_index[(x, y)]
@@ -1039,11 +1040,12 @@ class ResultWindow(Window):
 
         win_data = self.winning_data[self.win_combo.currentText()]
         ticket_data = self.ticket_data[self.current_date]
-        res_data = Result(self.current_date,
-                          self.win_combo.currentText(),
-                          list(self.result_first),
-                          self.result_second)
-        won_m, won_b, spent = res_data.calculate_winnings_for_tickets(win_data, ticket_data)
+        res_data = Result(date=self.current_date,
+                          win_set=self.win_combo.currentText(),
+                          cost_per_point=self.cost_spin.value(),
+                          first_card_selected=sorted(self.result_first),
+                          second_card_selected=self.result_second)
+        won_m, won_b, _, spent = res_data.calculate_winnings_for_tickets(win_data, ticket_data)
 
         won_text = f'{won_m:,d}🥕, ' if won_m else ''
         won_text += f'{won_b:,d}💵' if won_b else ''
@@ -1055,11 +1057,15 @@ class ResultWindow(Window):
     # ── Сохранение ──
 
     def on_save(self, date: str = None):
+        """Проверка данных на валидность и сохранение результата"""
         error_text = []
+        cost_per_point = self.cost_spin.value()
         if not self.current_date:
             error_text = ["Укажите дату!"]
         if self.current_date and not is_valid_date(self.current_date):
             error_text.append("Некорректная дата! Используйте dd.mm.yy")
+        if cost_per_point == 0:
+            error_text.append("Укажите цену за балл!")
         if len(self.result_first) < 7:
             error_text.append('В первой карточке должно быть выделено 7 ячеек!')
         if self.result_second is None:
@@ -1072,6 +1078,7 @@ class ResultWindow(Window):
         result = Result(
             date=save_date,
             win_set=self.win_combo.currentText(),
+            cost_per_point=cost_per_point,
             first_card_selected=sorted(self.result_first),
             second_card_selected=self.result_second
         )
@@ -1093,7 +1100,7 @@ class ResultWindow(Window):
         win_set = self.win_combo.currentText()
         first_result = sorted(list(self.result_first))
         second_result = self.result_second
-        result = Result(old_date, win_set, first_result, second_result)
+        result = Result(old_date, win_set, self.cost_spin.value(), first_result, second_result)
         if old_date and old_date in self.results_data:
             if self.results_data[old_date] != result:
                 reply = QMessageBox.question(self, 'Данные изменены',
@@ -1539,16 +1546,17 @@ class StatisticsData:
             self,
             start_date: Optional[dt.date],
             end_date: Optional[dt.date],
-    ) -> Tuple[List[dt.date], List[int], List[int], List[int]]:
+    ) -> Tuple[List[dt.date], List[int], List[int], List[int], List[int]]:
         """
         Возвращает:
           - dates_sorted (date)
           - wins_m (морковки)
           - wins_b (баллы)
+          - wins_b_in_m (баллы в пересчете на морковки)
           - spent (затраты)
         """
         if start_date is None or end_date is None:
-            return [], [], [], []
+            return [], [], [], [], []
 
         all_dates = self.sorted_dates(self.results_data)
 
@@ -1561,6 +1569,7 @@ class StatisticsData:
         dates_sorted: List[dt.date] = []
         wins_m: List[int] = []
         wins_b: List[int] = []
+        wins_b_in_m: List[int] = []
         spent_list: List[int] = []
 
         for date_str in filtered:
@@ -1572,14 +1581,15 @@ class StatisticsData:
             if not result or not ticket or not win_scheme:
                 continue
 
-            m_val, b_val, spent = result.calculate_winnings_for_tickets(win_scheme, ticket)
+            m_val, b_val, bm_val, spent = result.calculate_winnings_for_tickets(win_scheme, ticket)
 
             dates_sorted.append(d_date)
             wins_m.append(m_val)
             wins_b.append(b_val)
+            wins_b_in_m.append(bm_val)
             spent_list.append(spent)
 
-        return dates_sorted, wins_m, wins_b, spent_list
+        return dates_sorted, wins_m, wins_b, wins_b_in_m, spent_list
 
     def prepare_numbers_frequency(
             self,
@@ -1721,6 +1731,7 @@ class StatisticWindow(Window):
         self._cached_dates: List[dt.date] = []
         self._cached_wins_m: List[int] = []
         self._cached_wins_b: List[int] = []
+        self._cached_wins_mb: List[int] = []
         self._cached_spent: List[float] = []
         self._stat_label: List[Label] = [Label('') for _ in range(7)]  # текст по всей статистике
 
@@ -1845,7 +1856,8 @@ class StatisticWindow(Window):
         self.canvas_efficiency.mpl_connect("motion_notify_event", self.on_motion_in_efficiency)
         layout.addWidget(self._wrap_in_frame(self.canvas_efficiency), stretch=1)
 
-        self.lbl_hover_efficiency = Label(f"Эффективность = (морковки + баллы × {COST_PER_POINT}) / затраты")
+        self.lbl_hover_efficiency = Label("Эффективность = (морковки + баллы × k) / затраты, "
+                                          "где k - коэффициент пересчета баллов в морковки")
         layout.addWidget(self.lbl_hover_efficiency)
 
         return tab
@@ -1905,6 +1917,12 @@ class StatisticWindow(Window):
         self.cost_spin = EditSpin(fixed_width=60)
         cost_row.addWidget(self.cost_spin)
 
+        # Цена за балл
+        cost_point_row = QHBoxLayout()
+        cost_point_row.addWidget(Label('Цена за балл'))
+        self.cost_point_spin = EditSpin(fixed_width=60)
+        cost_point_row.addWidget(self.cost_point_spin)
+
         # Количество билетов
         q_row = QHBoxLayout()
         q_row.addWidget(Label('Количество билетов'))
@@ -1929,23 +1947,25 @@ class StatisticWindow(Window):
         # Таблица результатов прогонов
         self.runs_table = QTableWidget()
         self.runs_table.cellClicked.connect(self._on_runs_table_clicked)  # type: ignore
-        self.runs_table.setColumnCount(7)
-        headers = ["Схема", "Цена", "Билетов", "Прогонов", "Эфф-ть", "win %", "Время"]
+        self.runs_table.setColumnCount(8)
+        headers = ["Схема", "Цена", "Цена/балл", "Билетов", "Прогонов", "Эфф-ть", "win %", "Время"]
         self.runs_table.setHorizontalHeaderLabels(headers)
         self.runs_table.setStyleSheet(f'color: {TEXT_COLOR}; font-size: 12px')
         self.runs_table.setColumnWidth(0, 60)
         self.runs_table.setColumnWidth(1, 40)
         self.runs_table.setColumnWidth(2, 60)
-        self.runs_table.setColumnWidth(3, 65)
-        self.runs_table.setColumnWidth(4, 50)
+        self.runs_table.setColumnWidth(3, 60)
+        self.runs_table.setColumnWidth(4, 65)
         self.runs_table.setColumnWidth(5, 50)
         self.runs_table.setColumnWidth(6, 50)
-        self.runs_table.setFixedSize(400, 360)
+        self.runs_table.setColumnWidth(7, 50)
+        self.runs_table.setFixedSize(460, 360)
         self.runs_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.runs_table.verticalHeader().hide()
 
         left_layout.addLayout(win_row)
         left_layout.addLayout(cost_row)
+        left_layout.addLayout(cost_point_row)
         left_layout.addLayout(q_row)
         left_layout.addLayout(runs_row)
         left_layout.addWidget(run_btn)
@@ -2075,27 +2095,30 @@ class StatisticWindow(Window):
         xvals = [date2num(d) for d in self._cached_dates]
         idx = self._find_closest_index(event, xvals)
         if idx is None:
-            self.lbl_hover_efficiency.setText(f"Эффективность = (морковки + баллы × {COST_PER_POINT}) / затраты")
+            self.lbl_hover_efficiency.setText("Эффективность = (морковки + баллы × k) / затраты, "
+                                              "где k - коэффициент пересчета баллов в морковки")
             return
 
         date_str = self._cached_dates[idx].strftime(DATE_FORMAT)
         m_val = self._cached_wins_m[idx]
         b_val = self._cached_wins_b[idx]
+        mb_val = self._cached_wins_mb[idx]
+        k_val = mb_val // b_val if b_val > 0 else 0
         s = self._cached_spent[idx]
         total_m = sum(self._cached_wins_m)
-        total_b = sum(self._cached_wins_b) * COST_PER_POINT
+        total_mb = sum(self._cached_wins_mb)
         total_s = sum(self._cached_spent)
 
-        eff = (m_val + b_val * 50) / s if s > 0 else 0
-        total_eff = (total_m + total_b) / total_s if total_s > 0 else 0.0
+        eff = (m_val + mb_val) / s if s > 0 else 0
+        total_eff = (total_m + total_mb) / total_s if total_s > 0 else 0.0
 
         text_m = f"{m_val}🥕" if m_val else ""
-        text_b = f"{b_val}💵 × {COST_PER_POINT}" if b_val else ""
+        text_b = f"{b_val}💵 × {k_val}" if b_val else ""
         if not text_m and not text_b:
             text_num = "0"
         else:
             text_num = f"({text_m} + {text_b})" if text_m and text_b else text_m or text_b
-        total_text = f' | Общая эффективность = {total_m + total_b} / {total_s} = {total_eff:.2f}'
+        total_text = f' | Общая эффективность = {total_m + total_mb} / {total_s} = {total_eff:.2f}'
 
         self.lbl_hover_efficiency.setText(
             f"Дата: {date_str} | Эффективность = {text_num} / {s}🥕 = {eff:.2f}{total_text}")
@@ -2114,11 +2137,12 @@ class StatisticWindow(Window):
         self.runs_table.insertRow(row_idx)
         self.runs_table.setItem(row_idx, 0, QTableWidgetItem(data["win_scheme_name"]))
         self.runs_table.setItem(row_idx, 1, QTableWidgetItem(str(data["cost_per_ticket"])))
-        self.runs_table.setItem(row_idx, 2, QTableWidgetItem(str(data["n_tickets"])))
-        self.runs_table.setItem(row_idx, 3, QTableWidgetItem(str(data["n_runs"])))
-        self.runs_table.setItem(row_idx, 4, QTableWidgetItem(f"{data['efficiency']:.3f}"))
-        self.runs_table.setItem(row_idx, 5, QTableWidgetItem(f"{data['overall_win_points']:.2f}%"))
-        self.runs_table.setItem(row_idx, 6, QTableWidgetItem(data['time']))
+        self.runs_table.setItem(row_idx, 2, QTableWidgetItem(str(data["cost_per_point"])))
+        self.runs_table.setItem(row_idx, 3, QTableWidgetItem(str(data["n_tickets"])))
+        self.runs_table.setItem(row_idx, 4, QTableWidgetItem(str(data["n_runs"])))
+        self.runs_table.setItem(row_idx, 5, QTableWidgetItem(f"{data['efficiency']:.3f}"))
+        self.runs_table.setItem(row_idx, 6, QTableWidgetItem(f"{data['overall_win_points']:.2f}%"))
+        self.runs_table.setItem(row_idx, 7, QTableWidgetItem(data['time']))
 
     def _on_runs_table_clicked(self, row: int, column: int):
         if row < 0 or row >= len(self.runs_history):
@@ -2136,11 +2160,12 @@ class StatisticWindow(Window):
 
         win_scheme = self.winning_data[win_scheme_name]
         cost_per_ticket = self.cost_spin.value()
+        cost_per_point = self.cost_point_spin.value()
         n_tickets = self.q_spin.value()
         n_runs = self.runs_spin.value()
 
-        if n_tickets <= 0 or n_runs <= 0 or cost_per_ticket <= 0:
-            QMessageBox.warning(self, "Ошибка", "Количество билетов, прогонов и цена должны быть > 0!")
+        if n_tickets <= 0 or n_runs <= 0 or cost_per_ticket <= 0 or cost_per_point <= 0:
+            QMessageBox.warning(self, "Ошибка", "Количество билетов, прогонов и цены должны быть > 0!")
             return None
 
         start_time = time()
@@ -2167,7 +2192,7 @@ class StatisticWindow(Window):
             # --- Генерируем один случайный "результат" розыгрыша ---
             random_first = random.sample(range(CARD1_SIZE), 7)
             random_second = random.randint(0, CARD2_SIZE - 1)
-            dummy_result = Result(date="_dummy_", win_set=win_scheme_name,
+            dummy_result = Result(date="_dummy_", win_set=win_scheme_name, cost_per_point=cost_per_point,
                                   first_card_selected=random_first, second_card_selected=random_second)
 
             # Генерируем n_tickets билетов: у каждого 7 чисел из 0..34 + 1 число 0..53
@@ -2178,22 +2203,20 @@ class StatisticWindow(Window):
                 tickets.append(Ticket(ticket=0, first_card_selected=t_first, second_card_selected=t_second))
 
             # Считаем выигрыши для этого набора билетов по одному результату
-            won_m, won_b, spent = dummy_result.calculate_winnings_for_tickets(win_scheme,
-                                                                              TicketSets(date="_dummy_",
-                                                                                         cost=cost_per_ticket,
-                                                                                         win_set=win_scheme_name,
-                                                                                         sets=[tickets]))
+            won_m, _, won_b_in_m, spent = dummy_result.calculate_winnings_for_tickets(win_scheme,
+                                                                                      TicketSets(date="_dummy_",
+                                                                                                 cost=cost_per_ticket,
+                                                                                                 win_set=win_scheme_name,
+                                                                                                 sets=[tickets]))
 
             total_spent_all_runs += spent
             total_won_m_all_runs += won_m
-            total_won_b_all_runs += won_b
+            total_won_b_all_runs += won_b_in_m
 
             # Для каждого варианта считаем процент выигрышных билетов от общего числа
             variant_counts: Dict[Tuple[int, int], int] = {v: 0 for v in WINNING_VARIANTS}
             for t in tickets:
-                x = len(set(t.first_card_selected) & set(dummy_result.first_card_selected))
-                y = 1 if t.second_card_selected == dummy_result.second_card_selected else 0
-                key = (x, y)
+                key = dummy_result.winning_combination(t)
                 if key in variant_counts:
                     variant_counts[key] += 1
 
@@ -2228,14 +2251,13 @@ class StatisticWindow(Window):
             variants_data.append((v, mn, mx, avg))
 
         # Эффективность и общий процент выигрыша
-        total_revenue_points = total_won_m_all_runs + total_won_b_all_runs * COST_PER_POINT
+        total_revenue_points = total_won_m_all_runs + total_won_b_all_runs
         efficiency = total_revenue_points / total_spent_all_runs if total_spent_all_runs > 0 else 0.0
         overall_win_points = (
-            (total_winning_tickets / total_tickets_all_runs) * 100
-            if total_tickets_all_runs else 0.0
+            (total_winning_tickets / total_tickets_all_runs) * 100 if total_tickets_all_runs else 0.0
         )
 
-        # --- Расчет времени исполнения ---
+        # Расчет времени исполнения
         end_time = time() - start_time
         time_str = 'с'
         if end_time > 60:
@@ -2246,6 +2268,7 @@ class StatisticWindow(Window):
         return {
             "win_scheme_name": win_scheme_name,
             "cost_per_ticket": cost_per_ticket,
+            "cost_per_point": cost_per_point,
             "n_tickets": n_tickets,
             "n_runs": n_runs,
             "efficiency": efficiency,
@@ -2269,6 +2292,7 @@ class StatisticWindow(Window):
             self._cached_dates,
             self._cached_wins_m,
             self._cached_wins_b,
+            self._cached_wins_mb,
             self._cached_spent,
         ) = self._stats.prepare(self.start_date, self.end_date)
 
@@ -2358,8 +2382,8 @@ class StatisticWindow(Window):
             return
 
         efficiency = [
-            (m + b * COST_PER_POINT) / s if s > 0 else 0
-            for m, b, s in zip(self._cached_wins_m, self._cached_wins_b, self._cached_spent)
+            (m + b) / s if s > 0 else 0
+            for m, b, s in zip(self._cached_wins_m, self._cached_wins_mb, self._cached_spent)
         ]
         top = min((max([1.5] + efficiency), 5)) * 1.2  # установка верхнего предела от 1.8 до 6
 
@@ -2572,8 +2596,8 @@ class StatisticWindow(Window):
         ax.set_xticklabels(labels, ha="center")
         ax.set_ylabel("Процент выигрышных билетов (%)", fontsize=12, fontweight="bold")
         ax.set_xlabel("Вариант (совпадений в 1-й карточке + во 2-й карточке)", fontsize=12, fontweight="bold")
-        ax.set_title(f"Распределение выигрышей по вариантам ({n_runs} прогонов)", fontsize=14, fontweight="bold",
-                     pad=15)
+        ax.set_title(f"Распределение выигрышей по вариантам ({n_runs:,d} прогонов)", fontsize=14,
+                     fontweight="bold", pad=15)
         ax.grid(True, axis="y", alpha=0.3, linestyle="--")
 
         for var, avg in enumerate(avgs):
@@ -2588,9 +2612,10 @@ class StatisticWindow(Window):
     def _draw_general_statistic(self):
         dates = [d.strftime(DATE_FORMAT) for d in self._cached_dates]
         total_m = sum(self._cached_wins_m)
-        total_b = sum(self._cached_wins_b) * COST_PER_POINT
+        total_b = sum(self._cached_wins_b)
+        total_mb = sum(self._cached_wins_mb)
         total_s = sum(self._cached_spent)
-        total_eff = (total_m + total_b) / total_s if total_s else 0.0
+        total_eff = (total_m + total_mb) / total_s if total_s else 0.0
 
         days = sum([1 for d in self.results_data if self.start_date <= StatisticsData.parse_date(d) <= self.end_date])
         text = f'Розыгрышей: {days}'
@@ -2609,10 +2634,7 @@ class StatisticWindow(Window):
                     for s in ticket_sets:
                         for ticket in s:
                             if ticket.is_valid():
-                                ticket_first = set(ticket.first_card_selected)
-                                x = len(ticket_first & set(result.first_card_selected))
-                                y = 1 if (ticket.second_card_selected is not None and
-                                          ticket.second_card_selected == result.second_card_selected) else 0
+                                x, y = result.winning_combination(ticket)
                                 if x >= 2 or y >= 1:
                                     tickets_win += 1
         percent = tickets_win / tickets * 100 if tickets else 0
@@ -2622,10 +2644,10 @@ class StatisticWindow(Window):
         text = f'Билетов с выигрышем: {tickets_win} ({round(percent, 2):.2f}%)'
         self._stat_label[3].setText(text)
 
-        text = f'Потрачено: {total_s} 🥕'
+        text = f'Потрачено: {total_s:,d} 🥕'
         self._stat_label[4].setText(text)
 
-        text = f'Выиграно: {total_m} 🥕, {total_b // COST_PER_POINT} 💵'
+        text = f'Выиграно: {total_m:,d} 🥕 + {total_b:,d} 💵 = в сумме {total_m + total_mb:,d} 🥕'
         self._stat_label[5].setText(text)
 
         text = f'Эффективность: {total_eff:.2f}'

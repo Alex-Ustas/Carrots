@@ -64,7 +64,7 @@ class TicketSets:
         """
         if not is_valid_date(self.date):
             return False
-        if not self.cost:
+        if self.cost <= 0:
             return False
         if not self.sets:
             return False
@@ -81,6 +81,7 @@ class TicketSets:
 class Result:
     date: str  # dd.mm.yy
     win_set: str
+    cost_per_point: int  # коэффициент пересчета баллов в морковки
     first_card_selected: List[int]
     second_card_selected: Optional[int]
 
@@ -88,6 +89,7 @@ class Result:
     def from_dict(cls, d: dict) -> "Result":
         return cls(date=d["date"],
                    win_set=d['win_set'],
+                   cost_per_point=d['cost_per_point'],
                    first_card_selected=d.get("first_card_selected", []),
                    second_card_selected=d.get("second_card_selected"))
 
@@ -95,6 +97,7 @@ class Result:
         return {
             "date": self.date,
             "win_set": self.win_set,
+            "cost_per_point": self.cost_per_point,
             "first_card_selected": self.first_card_selected,
             "second_card_selected": self.second_card_selected
         }
@@ -102,20 +105,20 @@ class Result:
     def is_valid(self) -> bool:
         if (is_valid_date(self.date) and
                 self.win_set and
+                self.cost_per_point > 0 and
                 self.second_card_selected and
                 len(self.first_card_selected) == 7):
             return True
         return False
 
-    def calculate_winnings_for_tickets(self, winning_scheme: 'Winning', tickets: TicketSets) -> Tuple[int, int, int]:
+    def calculate_winnings_for_tickets(self, winning_scheme: 'Winning', tickets: TicketSets) \
+            -> Tuple[int, int, int, int]:
         """
         Рассчитывает суммарный выигрыш (в 'м.' и 'б.') и затраты
         для всех валидных билетов из tickets по текущему результату.
-        Возвращает: (won_m, won_b, spent).
+        Возвращает: (won_m, won_b, won_b_in_m, spent).
         """
-        valid_count = 0
-        won_m = 0
-        won_b = 0
+        valid_count = won_m = won_b = won_b_in_m = 0
 
         for ticket_set in tickets.sets:
             for ticket in ticket_set:
@@ -124,20 +127,25 @@ class Result:
 
                 valid_count += 1
 
-                x = len(set(ticket.first_card_selected) & set(self.first_card_selected))
-                y = 1 if (ticket.second_card_selected is not None
-                          and ticket.second_card_selected == self.second_card_selected) else 0
-
-                prize = winning_scheme.sets.get((x, y))
+                prize = winning_scheme.sets.get(self.winning_combination(ticket))
                 if prize:
                     amount, kind = prize
                     if kind == 'м.':
                         won_m += amount
                     elif kind == 'б.':
                         won_b += amount
+                        won_b_in_m += amount * self.cost_per_point
 
         spent = valid_count * tickets.cost
-        return won_m, won_b, spent
+        return won_m, won_b, won_b_in_m, spent
+
+    def winning_combination(self, ticket: Ticket) -> Tuple[int, int]:
+        """Возвращает комбинацию совпадений между билетом и результатом
+        в первой карточке (x=0..7) и совпадение во второй (y=0,1)"""
+        x = len(set(ticket.first_card_selected) & set(self.first_card_selected))
+        y = 1 if (ticket.second_card_selected is not None
+                  and ticket.second_card_selected == self.second_card_selected) else 0
+        return x, y
 
 
 @dataclass
