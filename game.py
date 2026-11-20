@@ -702,7 +702,7 @@ class TicketWindow(Window):
                 errors.append("В последнем наборе не все билеты заполнены 7+1.")
             if not data.cost:
                 errors.append('Укажите цену билетов.')
-            QMessageBox.warning(self, "Ошибка валидации", '\n'.join(errors))
+            QMessageBox.warning(self, "Ошибка валидации билетов", '\n'.join(errors))
             return
 
         save_all_tickets(self.tickets_data)
@@ -720,7 +720,7 @@ class TicketWindow(Window):
         if save_date == self.current_date and self.current_date in self.tickets_data:
             self.original_data = deepcopy(self.tickets_data[self.current_date])
 
-        QMessageBox.information(self, 'Успешно', f'Данные сохранены в {TICKETS_FILE}')
+        QMessageBox.information(self, 'Успешно', f'Билеты сохранены в {TICKETS_FILE}')
 
     def check_changes(self, old_date: str):
         """Проверка на несохраненные изменения"""
@@ -728,7 +728,7 @@ class TicketWindow(Window):
             return
 
         if self.tickets_data[old_date] != self.original_data:
-            reply = QMessageBox.question(self, 'Данные изменены',
+            reply = QMessageBox.question(self, 'Билеты: данные изменены',
                                          f'Есть изменения в данных!\nСохранить изменения перед продолжением?',
                                          QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
             if reply == QMessageBox.StandardButton.Yes:
@@ -1071,7 +1071,7 @@ class ResultWindow(Window):
         if self.result_second is None:
             error_text.append('Укажите ячейку во второй карточке!')
         if error_text:
-            QMessageBox.warning(self, "Ошибка", '\n'.join(error_text))
+            QMessageBox.warning(self, "Ошибка валидации результата", '\n'.join(error_text))
             return
 
         save_date = date or self.current_date
@@ -1103,7 +1103,7 @@ class ResultWindow(Window):
         result = Result(old_date, win_set, self.cost_spin.value(), first_result, second_result)
         if old_date and old_date in self.results_data:
             if self.results_data[old_date] != result:
-                reply = QMessageBox.question(self, 'Данные изменены',
+                reply = QMessageBox.question(self, 'Результат: данные изменены',
                                              f'Есть изменения в данных!\nСохранить изменения перед продолжением?',
                                              QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
         elif result.is_valid():
@@ -1483,29 +1483,33 @@ class WinningWindow(Window):
         else:
             QMessageBox.information(self, 'Проверка на дубликаты', 'Дубликаты схем не обнаружены!')
 
-    def on_save_winning(self):
+    def on_save_winning(self) -> bool:
         # Проверка незаполненных номиналов
         for scheme in self.winning_data:
             if any(map(lambda s: s[0] == 0, self.winning_data[scheme].sets.values())):
                 QMessageBox.warning(self, "Незаполненные данные",
                                     f"В схеме {scheme} есть варианты с нулевым номиналом!\n"
                                     "Все данные должны быть заполнены!")
-                return
+                return False
 
         save_all_winnings(self.winning_data)
-        QMessageBox.information(self, "Успешно", f"Результат сохранён в {WINNINGS_FILE}")
+        QMessageBox.information(self, "Успешно", f"Схемы призов сохранёны в {WINNINGS_FILE}")
         self.trigger_to_save = False
+        return True
 
     def closeEvent(self, event):
         if not self.trigger_to_save:
             super().closeEvent(event)
             return
-        reply = QMessageBox.question(self, 'Данные изменены',
+        reply = QMessageBox.question(self, 'Схемы призов: данные изменены',
                                      f'Есть изменения в данных!\nСохранить изменения перед выходом?',
-                                     QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+                                     QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No |
+                                     QMessageBox.StandardButton.Cancel)
         if reply == QMessageBox.StandardButton.Yes:
-            self.on_save_winning()
-            super().closeEvent(event)
+            if self.on_save_winning():
+                super().closeEvent(event)
+            else:
+                event.ignore()
         elif reply == QMessageBox.StandardButton.No:
             self.trigger_to_save = True
             super().closeEvent(event)
