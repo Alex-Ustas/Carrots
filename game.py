@@ -12,7 +12,7 @@ from math import exp, comb
 from datetime import datetime as dt
 from time import time
 from typing import List, Optional, Dict, Tuple
-from collections import Counter
+from collections import Counter, defaultdict
 from copy import deepcopy
 import matplotlib.pyplot as plt
 from matplotlib.dates import DateFormatter, date2num
@@ -24,7 +24,7 @@ from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QVBoxLayout, QMessageBox
 from PyQt6.QtGui import QColor, QIcon
 from PyQt6.QtCore import Qt, QTimer
 
-VERSION = '2.07 (2026.11)'
+VERSION = '2.08 (2026.11)'
 
 CARD1_SIZE = 35
 CARD2_SIZE = 54
@@ -442,6 +442,10 @@ class TicketWindow(Window):
     # ── Вспомогательные методы UI ──
 
     def calc_top_nums(self) -> Optional[List[List[int]]]:
+        """Вычисление чисел, которые исключаются из подбора при генерации во второй карточке\n
+        Первые 5 чисел подсвечиваются красным во второй карточке, с большой долей прогнозной вероятности они не выпадут
+        в текущем тираже\n Следующие 15 чисел подсвечиваются оранжевым, могут выпасть с меньшей вероятностью,
+        чем остальные невыбранные"""
         if len(self.results_data) == 0:
             return None
         dates = sorted(self.results_data.keys(), reverse=True, key=lambda d: dt.strptime(d, DATE_FORMAT))
@@ -451,10 +455,10 @@ class TicketWindow(Window):
                 if self.results_data[d].second_card_selected is not None][:30]
         if not nums:
             return None
-        unic_nums = list({n: None for n in nums})
-        nums_dict = {num: 1 if i < 3 else round(1 - (i - 2) * 0.05, 2) if i < 20 else 0.1
-                     for i, num in enumerate(unic_nums)}
-        nums_dict = {k: round(v * nums.count(k), 2) for k, v in nums_dict.items()}
+        nums_dict = defaultdict(int)
+        for i, num in enumerate(nums):
+            weight = 1 if i < 3 else round(1 - (i - 2) * 0.05, 2) if i < 20 else 0.1
+            nums_dict[num] += weight
         top_nums = list(dict(sorted(nums_dict.items(), reverse=True, key=lambda x: x[1])))
         top_nums = [top_nums[:5], top_nums[5:20]]
         return top_nums
