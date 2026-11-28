@@ -8118,6 +8118,549 @@
           ],
           "second_card_selected": 38
         }
+      ],
+      [
+        {
+          "ticket": 1,
+          "first_card_selected": [
+            5,
+            10,
+            15,
+            24,
+            25,
+            28,
+            33
+          ],
+          "second_card_selected": 50
+        },
+        {
+          "ticket": 2,
+          "first_card_selected": [
+            0,
+            1,
+            9,
+            11,
+            16,
+            21,
+            32
+          ],
+          "second_card_selected": 44
+        },
+        {
+          "ticket": 3,
+          "first_card_selected": [
+            8,
+            12,
+            13,
+            19,
+            20,
+            23,
+            30
+          ],
+          "second_card_selected": 4
+        },
+        {
+          "ticket": 4,
+          "first_card_selected": [
+            2,
+            4,
+            7,
+            14,
+            22,
+            29,
+            31
+          ],
+          "second_card_selected": 43
+        },
+        {
+          "ticket": 5,
+          "first_card_selected": [
+            3,
+            6,
+            17,
+            18,
+            26,
+            27,
+            34
+          ],
+          "second_card_selected": 0
+        }
+      ],
+      [
+        {
+          "ticket": 1,
+          "first_card_selected": [
+            3,
+            5,
+            7,
+            13,
+            17,
+            19,
+            25
+          ],
+          "second_card_selected": 30
+        },
+        {
+          "ticket": 2,
+          "first_card_selected": [
+            1,
+            4,
+            9,
+            21,
+            27,
+            31,
+            33
+          ],
+          "second_card_selected": 2
+        },
+        {
+          "ticket": 3,
+          "first_card_selected": [
+            0,
+            2,
+            6,
+            16,
+            18,
+            20,
+            30
+          ],
+          "second_card_selected": 7
+        },
+        {
+          "ticket": 4,
+          "first_card_selected": [
+            11,
+            15,
+            23,
+            28,
+            29,
+            32,
+            34
+          ],
+          "second_card_selected": 11
+        },
+        {
+          "ticket": 5,
+          "first_card_selected": [
+            8,
+            10,
+            12,
+            14,
+            22,
+            24,
+            26
+          ],
+          "second_card_selected": 1
+        }
+      ]
+    ]
+  },
+  {
+    "date": "30.11.26",
+    "cost": 65,
+    "win_set": "23-11-26",
+    "sets": [
+      [
+        {
+          "ticket": 1,
+          "first_card_selected": [
+            1,
+            2,
+            6,
+            8,
+            17,
+            19,
+            21
+          ],
+          "second_card_selected": 5
+        },
+        {
+          "ticket": 2,
+          "first_card_selected": [
+            3,
+            7,
+            12,
+            13,
+            24,
+            25,
+            30
+          ],
+          "second_card_selected": 42
+        },
+        {
+          "ticket": 3,
+          "first_card_selected": [
+            0,
+            15,
+            20,
+            22,
+            27,
+            28,
+            29
+          ],
+          "second_card_selected": 10
+        },
+        {
+          "ticket": 4,
+          "first_card_selected": [
+            4,
+            5,
+            9,
+            10,
+            16,
+            33,
+            34
+          ],
+          "second_card_selected": 11
+        },
+        {
+          "ticket": 5,
+          "first_card_selected": [
+            11,
+            14,
+            18,
+            23,
+            26,
+            31,
+            32
+          ],
+          "second_card_selected": 25
+        }
+      ],
+      [
+        {
+          "ticket": 1,
+          "first_card_selected": [
+            4,
+            10,
+            11,
+            14,
+            15,
+            25,
+            26
+          ],
+          "second_card_selected": 40
+        },
+        {
+          "ticket": 2,
+          "first_card_selected": [
+            2,
+            3,
+            7,
+            18,
+            21,
+            30,
+            33
+          ],
+          "second_card_selected": 0
+        },
+        {
+          "ticket": 3,
+          "first_card_selected": [
+            0,
+            1,
+            9,
+            20,
+            24,
+            29,
+            34
+          ],
+          "second_card_selected": 16
+        },
+        {
+          "ticket": 4,
+          "first_card_selected": [
+            5,
+            8,
+            12,
+            17,
+            19,
+            23,
+            28
+          ],
+          "second_card_selected": 15
+        },
+        {
+          "ticket": 5,
+          "first_card_selected": [
+            6,
+            13,
+            16,
+            22,
+            27,
+            31,
+            32
+          ],
+          "second_card_selected": 50
+        }
+      ],
+      [
+        {
+          "ticket": 1,
+          "first_card_selected": [
+            2,
+            7,
+            16,
+            24,
+            25,
+            28,
+            29
+          ],
+          "second_card_selected": 27
+        },
+        {
+          "ticket": 2,
+          "first_card_selected": [
+            4,
+            6,
+            12,
+            15,
+            27,
+            33,
+            34
+          ],
+          "second_card_selected": 23
+        },
+        {
+          "ticket": 3,
+          "first_card_selected": [
+            1,
+            3,
+            5,
+            13,
+            17,
+            19,
+            30
+          ],
+          "second_card_selected": 30
+        },
+        {
+          "ticket": 4,
+          "first_card_selected": [
+            0,
+            8,
+            9,
+            10,
+            20,
+            22,
+            32
+          ],
+          "second_card_selected": 1
+        },
+        {
+          "ticket": 5,
+          "first_card_selected": [
+            11,
+            14,
+            18,
+            21,
+            23,
+            26,
+            31
+          ],
+          "second_card_selected": 43
+        }
+      ],
+      [
+        {
+          "ticket": 1,
+          "first_card_selected": [
+            0,
+            3,
+            8,
+            16,
+            21,
+            28,
+            33
+          ],
+          "second_card_selected": 18
+        },
+        {
+          "ticket": 2,
+          "first_card_selected": [
+            5,
+            12,
+            18,
+            25,
+            27,
+            29,
+            34
+          ],
+          "second_card_selected": 36
+        },
+        {
+          "ticket": 3,
+          "first_card_selected": [
+            1,
+            4,
+            7,
+            9,
+            10,
+            22,
+            26
+          ],
+          "second_card_selected": 46
+        },
+        {
+          "ticket": 4,
+          "first_card_selected": [
+            11,
+            15,
+            17,
+            19,
+            24,
+            30,
+            32
+          ],
+          "second_card_selected": 32
+        },
+        {
+          "ticket": 5,
+          "first_card_selected": [
+            2,
+            6,
+            13,
+            14,
+            20,
+            23,
+            31
+          ],
+          "second_card_selected": 35
+        }
+      ],
+      [
+        {
+          "ticket": 1,
+          "first_card_selected": [
+            2,
+            5,
+            6,
+            10,
+            19,
+            26,
+            30
+          ],
+          "second_card_selected": 26
+        },
+        {
+          "ticket": 2,
+          "first_card_selected": [
+            3,
+            4,
+            12,
+            20,
+            21,
+            25,
+            34
+          ],
+          "second_card_selected": 38
+        },
+        {
+          "ticket": 3,
+          "first_card_selected": [
+            7,
+            15,
+            16,
+            22,
+            28,
+            31,
+            32
+          ],
+          "second_card_selected": 22
+        },
+        {
+          "ticket": 4,
+          "first_card_selected": [
+            1,
+            8,
+            9,
+            13,
+            14,
+            24,
+            33
+          ],
+          "second_card_selected": 24
+        },
+        {
+          "ticket": 5,
+          "first_card_selected": [
+            0,
+            11,
+            17,
+            18,
+            23,
+            27,
+            29
+          ],
+          "second_card_selected": 20
+        }
+      ],
+      [
+        {
+          "ticket": 1,
+          "first_card_selected": [
+            4,
+            6,
+            10,
+            12,
+            16,
+            25,
+            34
+          ],
+          "second_card_selected": 52
+        },
+        {
+          "ticket": 2,
+          "first_card_selected": [
+            0,
+            11,
+            19,
+            27,
+            28,
+            31,
+            33
+          ],
+          "second_card_selected": 8
+        },
+        {
+          "ticket": 3,
+          "first_card_selected": [
+            5,
+            9,
+            15,
+            17,
+            18,
+            21,
+            22
+          ],
+          "second_card_selected": 41
+        },
+        {
+          "ticket": 4,
+          "first_card_selected": [
+            3,
+            7,
+            14,
+            20,
+            24,
+            26,
+            30
+          ],
+          "second_card_selected": 34
+        },
+        {
+          "ticket": 5,
+          "first_card_selected": [
+            1,
+            2,
+            8,
+            13,
+            23,
+            29,
+            32
+          ],
+          "second_card_selected": 6
+        }
       ]
     ]
   }

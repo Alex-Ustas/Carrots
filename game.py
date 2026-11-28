@@ -1,4 +1,5 @@
 # TODO:
+#  - менять цвет кнопки "Сохранить" на красный, если произошли изменения на форме
 
 from funcs import *
 from models import Ticket, TicketSets, Result, Winning
@@ -24,7 +25,7 @@ from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QVBoxLayout, QMessageBox
 from PyQt6.QtGui import QColor, QIcon
 from PyQt6.QtCore import Qt, QTimer
 
-VERSION = '2.08 (2026.11)'
+VERSION = '2.09 (2026.11)'
 
 CARD1_SIZE = 35
 CARD2_SIZE = 54
@@ -106,14 +107,13 @@ class TicketWindow(Window):
     def __init__(self):
         super().__init__('Билеты', width=800, height=600)
         self.tickets_data: Dict[str, TicketSets] = load_all_tickets()
+        self.results_data: Dict[str, Result] = load_all_results()
         self.winning_data: Dict[str, Winning] = load_all_winnings()
         self.current_date: Optional[str] = None
         self.selected_ticket_index = 0
         self.current_set_index = 0
         self.first_time = True
         self.original_data = None
-
-        self.results_data: Dict[str, Result] = load_all_results()
         self.excluded_nums = self.calc_top_nums()
 
         # Рабочее состояние: 0 = пусто, 1..5 = цвет (номер билета)
@@ -135,12 +135,18 @@ class TicketWindow(Window):
         date_row = QHBoxLayout()
         self.date_combo = ComboList(fixed_width=100, editable=True, date_mask=True)
         self.date_combo.currentTextChanged.connect(self._on_date_changed)
+
+        btn_update_data = Button('', fixed_width=30, fixed_height=30)
+        btn_update_data.setIcon(QIcon('images/refresh.png'))
+        btn_update_data.clicked.connect(self.update_data)
+
         btn_delete_date = Button('', fixed_width=30, fixed_height=30)
         btn_delete_date.setIcon(QIcon('images/delete.png'))
         btn_delete_date.clicked.connect(self.on_remove_date)
 
         date_row.addWidget(Label("Дата:"))
         date_row.addWidget(self.date_combo)
+        date_row.addWidget(btn_update_data)
         date_row.addWidget(btn_delete_date)
         left_layout.addLayout(date_row)
 
@@ -537,6 +543,19 @@ class TicketWindow(Window):
             tickets += sum([1 for t in s if t.is_valid()])
         return cost * tickets
 
+    def update_data(self):
+        self.results_data: Dict[str, Result] = load_all_results()
+        self.winning_data: Dict[str, Winning] = load_all_winnings()
+        self.excluded_nums = self.calc_top_nums()
+        self._render_cards()
+
+        self.win_combo.blockSignals(True)
+        win_set = self.win_combo.currentText()
+        self.win_combo.clear()
+        self.win_combo.addItems(self.winning_data.keys())
+        self.win_combo.setCurrentText(win_set)
+        self.win_combo.blockSignals(False)
+
     # ── Клик по первой карточке ──
 
     def on_card1_click(self, idx: int):
@@ -706,6 +725,8 @@ class TicketWindow(Window):
                 errors.append("В последнем наборе не все билеты заполнены 7+1.")
             if not data.cost:
                 errors.append('Укажите цену билетов.')
+            if not data.win_set:
+                errors.append('Укажите схему призов.')
             QMessageBox.warning(self, "Ошибка валидации билетов", '\n'.join(errors))
             return
 
@@ -777,12 +798,17 @@ class ResultWindow(Window):
         self.date_combo.setCurrentText('')
         self.date_combo.currentTextChanged.connect(self._on_date_changed)
 
+        btn_update_data = Button('', fixed_width=30, fixed_height=30)
+        btn_update_data.setIcon(QIcon('images/refresh.png'))
+        btn_update_data.clicked.connect(self.update_data)
+
         btn_delete_date = Button('', fixed_width=30, fixed_height=30)
         btn_delete_date.setIcon(QIcon('images/delete.png'))
         btn_delete_date.clicked.connect(self.on_remove_date)
 
         date_row.addWidget(Label("Дата:"))
         date_row.addWidget(self.date_combo)
+        date_row.addWidget(btn_update_data)
         date_row.addWidget(btn_delete_date)
         left_layout.addLayout(date_row)
 
@@ -849,6 +875,22 @@ class ResultWindow(Window):
         main_layout.addWidget(left, stretch=1)
         main_layout.addWidget(right, stretch=4)
         self.setLayout(main_layout)
+
+    # ── Обновление данных ──
+
+    def update_data(self):
+        self.ticket_data: Dict[str, TicketSets] = load_all_tickets()
+        self.winning_data: Dict[str, Winning] = load_all_winnings()
+
+        self.win_combo.blockSignals(True)
+        self.win_combo.clear()
+        self.win_combo.addItems(self.winning_data.keys())
+        if self.current_date and self.current_date in self.ticket_data:
+            self.win_combo.setCurrentText(self.ticket_data[self.current_date].win_set)
+        self.win_combo.blockSignals(False)
+
+        self._clear_outlines()
+        self._rebuild_buttons()
 
     # ── Переключение даты ──
 
@@ -1070,6 +1112,8 @@ class ResultWindow(Window):
             error_text.append("Некорректная дата! Используйте dd.mm.yy")
         if cost_per_point == 0:
             error_text.append("Укажите цену за балл!")
+        if not self.win_combo.currentText():
+            error_text.append('Укажите схему призов!')
         if len(self.result_first) < 7:
             error_text.append('В первой карточке должно быть выделено 7 ячеек!')
         if self.result_second is None:
@@ -1806,9 +1850,14 @@ class StatisticWindow(Window):
         btn_init_dates.clicked.connect(self.on_init_dates)
         bottom_row.addWidget(btn_init_dates)
 
+        btn_update_data = Button('', fixed_width=30, fixed_height=30)
+        btn_update_data.setIcon(QIcon('images/refresh.png'))
+        btn_update_data.clicked.connect(self.update_data)
+        bottom_row.addWidget(btn_update_data)
+
         bottom_row.addSpacing(12)
 
-        btn_refresh = Button("Обновить графики", fixed_width=180)
+        btn_refresh = Button("Обновить данные по датам", fixed_width=280)
         btn_refresh.clicked.connect(self.refresh_all)
         bottom_row.addWidget(btn_refresh)
 
@@ -1821,8 +1870,7 @@ class StatisticWindow(Window):
         main_layout.addLayout(bottom_row)
         self.setLayout(main_layout)
 
-        self.get_init_dates()
-        self.refresh_all()
+        self.on_init_dates()
 
     def _on_tab_changed(self, index: int):
         if index == 5:
@@ -2057,6 +2105,13 @@ class StatisticWindow(Window):
     def on_init_dates(self):
         self.get_init_dates()
         self.refresh_all()
+
+    def update_data(self):
+        self.results_data = load_all_results()
+        self.ticket_data = load_all_tickets()
+        self.winning_data = load_all_winnings()
+        self._stats = StatisticsData(self.results_data, self.ticket_data, self.winning_data)
+        self.on_init_dates()
 
     # --- Обработчики движения мыши ---
 
